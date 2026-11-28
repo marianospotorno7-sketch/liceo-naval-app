@@ -438,6 +438,12 @@ function renderMisDatos_(d) {
   state.misDatos = d;
   document.getElementById('hNombre').textContent = d.nombre;
   document.getElementById('hCamada').textContent = d.puesto || '';
+
+  var av = document.getElementById('mifotoAvatar'); av.innerHTML = '';
+  av.appendChild(avatarEl_(d.foto));
+  document.getElementById('mifotoBorrarBtn').classList.toggle('hidden', !d.foto);
+  document.getElementById('mifotoSubirBtn').textContent = d.foto ? '📷 Cambiar foto' : '📷 Subir foto';
+
   document.getElementById('statTotal').textContent = d.cargasTotales;
   document.getElementById('statMes').textContent = d.cargasMes;
   document.getElementById('statPeso').textContent = d.pesoActual != null ? d.pesoActual : '—';
@@ -528,6 +534,14 @@ function renderCoachRanking_() {
   tabla.appendChild(tablaRanking_(lista, null, null, state.coachRankEj));
 }
 
+// Avatar chico (foto de perfil, pedido de Mariano, 28/11): si no subió nada, un círculo con un
+// ícono genérico -- nunca rompe el layout ni obliga a tener foto.
+function avatarEl_(foto) {
+  if (foto) { var img = document.createElement('img'); img.src = foto; img.className = 'avatar'; img.alt = ''; return img; }
+  var div = document.createElement('div'); div.className = 'avatar avatar-placeholder'; div.textContent = '👤';
+  return div;
+}
+
 function tablaRanking_(lista, mePuesto, soyNombre, ej) {
   var div = document.createElement('div');
   lista.forEach(function (r, i) {
@@ -536,7 +550,7 @@ function tablaRanking_(lista, mePuesto, soyNombre, ej) {
     var nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = r.nombre;
     var vv = document.createElement('div'); vv.className = 'vv'; vv.textContent = formatearValor_(ej, r.v);
     var rr = document.createElement('div'); rr.className = 'rr'; rr.textContent = r.rel ? r.rel.toFixed(2) + 'x' : '';
-    row.appendChild(pos); row.appendChild(nm); row.appendChild(vv); row.appendChild(rr);
+    row.appendChild(pos); row.appendChild(avatarEl_(r.foto)); row.appendChild(nm); row.appendChild(vv); row.appendChild(rr);
     div.appendChild(row);
   });
   return div;
@@ -982,7 +996,12 @@ function renderAvisos_() {
   var cb = document.getElementById('cumpleBox'); cb.innerHTML = '';
   (d.cumpleanos || []).forEach(function (c) {
     var div = document.createElement('div'); div.className = 'cumplecard';
-    div.innerHTML = '🎂 <b>' + c.nombre + '</b> — ' + (c.hoy ? '¡cumple hoy!' : 'cumple el ' + fmtFecha_(c.fecha));
+    div.style.cssText = 'display:flex;align-items:center;gap:10px;';
+    var av = avatarEl_(c.foto); av.style.cssText = 'width:34px;height:34px;flex-shrink:0;';
+    var texto = document.createElement('div');
+    texto.innerHTML = '🎂 <b>' + c.nombre + '</b> — ' + (c.hoy ? '¡cumple hoy!' : 'cumple el ' + fmtFecha_(c.fecha)) +
+      (c.camada ? ' <span style="opacity:.7;">(' + c.camada + ')</span>' : '');
+    div.appendChild(av); div.appendChild(texto);
     cb.appendChild(div);
   });
 
@@ -1336,6 +1355,47 @@ function enviarLesionPropia_() {
     .catch(function () { btn.disabled = false; msg.style.color = 'var(--red)'; msg.textContent = 'No se pudo conectar. Probá de nuevo.'; });
 }
 
+// Foto de perfil (Mis Datos, pedido de Mariano, 28/11): opcional, el jugador la sube o la saca
+// cuando quiera -- nunca obligatoria, nunca la toca nadie más.
+var FOTO_MAX_BYTES = 5 * 1024 * 1024;
+
+function subirFotoPropia_(archivo) {
+  var msg = document.getElementById('mifotoMsg');
+  if (archivo.size > FOTO_MAX_BYTES) { msg.style.color = 'var(--red)'; msg.textContent = 'La foto pesa más de 5MB.'; return; }
+  if (!configLista_()) { msg.style.color = 'var(--accent)'; msg.textContent = 'Backend sin configurar: no se envió nada de verdad.'; return; }
+  msg.style.color = 'var(--text-dim)'; msg.textContent = 'Subiendo…';
+  var reader = new FileReader();
+  reader.onload = function () {
+    var base64 = String(reader.result).split(',')[1] || '';
+    fetch(CONFIG.BACKEND_URL, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'},
+      body: JSON.stringify({token: state.token, action: 'subirFotoPropia', foto: base64, mimeType: archivo.type})})
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (j.error == 'No autorizado') { sesionVencida_(); return; }
+        if (j.error) { msg.style.color = 'var(--red)'; msg.textContent = 'Error: ' + j.error; return; }
+        msg.style.color = 'var(--green)'; msg.textContent = '¡Foto actualizada!';
+        cargarMisDatos_();
+      })
+      .catch(function () { msg.style.color = 'var(--red)'; msg.textContent = 'No se pudo conectar. Probá de nuevo.'; });
+  };
+  reader.onerror = function () { msg.style.color = 'var(--red)'; msg.textContent = 'No se pudo leer la foto.'; };
+  reader.readAsDataURL(archivo);
+}
+
+function borrarFotoPropia_() {
+  var msg = document.getElementById('mifotoMsg');
+  msg.style.color = 'var(--text-dim)'; msg.textContent = 'Quitando…';
+  fetch(CONFIG.BACKEND_URL, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'},
+    body: JSON.stringify({token: state.token, action: 'borrarFotoPropia'})})
+    .then(function (r) { return r.json(); })
+    .then(function (j) {
+      if (j.error) { msg.style.color = 'var(--red)'; msg.textContent = 'Error: ' + j.error; return; }
+      msg.style.color = 'var(--green)'; msg.textContent = 'Foto quitada.';
+      cargarMisDatos_();
+    })
+    .catch(function () { msg.style.color = 'var(--red)'; msg.textContent = 'No se pudo conectar. Probá de nuevo.'; });
+}
+
 // ---------------------------------------------------------------------------
 // Navegación entre pantallas
 // ---------------------------------------------------------------------------
@@ -1404,6 +1464,18 @@ document.addEventListener('DOMContentLoaded', function () {
   document.getElementById('imprimirBtn').onclick = function () { window.print(); };
   document.getElementById('excelBtn').onclick = descargarExcel_;
   document.getElementById('arSubirBtn').onclick = subirArchivo_;
+  document.getElementById('mifotoSubirBtn').onclick = function () { document.getElementById('mifotoInput').click(); };
+  document.getElementById('mifotoInput').onchange = function (e) {
+    var archivo = e.target.files && e.target.files[0];
+    if (archivo) subirFotoPropia_(archivo);
+    e.target.value = '';
+  };
+  document.getElementById('mifotoBorrarBtn').onclick = function (e) {
+    var btn = e.target;
+    if (btn.textContent == 'Quitar foto') { btn.textContent = '¿Seguro?'; return; }
+    btn.textContent = 'Quitar foto';
+    borrarFotoPropia_();
+  };
 
   function llenarSelect_(id, lista) {
     var sel = document.getElementById(id);

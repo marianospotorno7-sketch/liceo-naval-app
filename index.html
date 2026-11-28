@@ -141,6 +141,18 @@ nav.tabs button.active{color:var(--accent);border-top-color:var(--accent);backgr
 .rankrow .vv{font-family:var(--mono);font-weight:800;color:var(--gold-bright);font-size:12px;}
 .rankrow .rr{font-family:var(--mono);color:var(--text-dim);font-size:10px;width:52px;text-align:right;}
 .mypos{font-family:var(--mono);font-size:12px;color:var(--accent);font-weight:700;margin-top:8px;}
+/* Foto de perfil chica (Ranking, cumpleaños) -- opcional, nunca obligatoria (pedido de Mariano, 28/11). */
+.avatar{width:22px;height:22px;border-radius:50%;object-fit:cover;flex-shrink:0;}
+.avatar-placeholder{display:flex;align-items:center;justify-content:center;background:var(--panel2);
+  border:1px solid var(--border2);font-size:12px;}
+/* Mi foto (Mis Datos) */
+.mifoto-row{display:flex;align-items:center;gap:14px;margin-bottom:18px;}
+.mifoto-row .avatar{width:64px;height:64px;}
+.mifoto-row .avatar-placeholder{font-size:30px;}
+.mifoto-row .mifoto-botones{display:flex;gap:8px;flex-wrap:wrap;}
+.mifoto-row button{font-family:var(--sans);font-size:12px;font-weight:700;padding:8px 12px;border-radius:9px;cursor:pointer;}
+#mifotoSubirBtn{background:var(--accent);border:none;color:#06222e;}
+#mifotoBorrarBtn{background:none;border:1px solid var(--red);color:var(--red);}
 
 /* ---------- Carga ---------- */
 fieldset{border:1px solid var(--border2);border-radius:12px;margin:0 0 14px;padding:12px 14px;}
@@ -228,6 +240,16 @@ legend{font-family:var(--mono);font-size:10.5px;color:var(--gold-bright);font-we
 
   <!-- -------- Mis Datos -------- -->
   <section class="screen active" id="screenDatos">
+    <div class="mifoto-row">
+      <div id="mifotoAvatar"></div>
+      <div class="mifoto-botones">
+        <input type="file" id="mifotoInput" accept="image/*" capture="user" class="hidden">
+        <button id="mifotoSubirBtn" type="button">📷 Subir foto</button>
+        <button id="mifotoBorrarBtn" type="button" class="hidden">Quitar foto</button>
+      </div>
+    </div>
+    <div id="mifotoMsg" style="text-align:center;font-family:var(--mono);font-size:12px;margin:-10px 0 14px;"></div>
+
     <div class="statrow">
       <div class="statbox"><div class="num" id="statTotal">—</div><div class="lbl">Cargas totales</div></div>
       <div class="statbox"><div class="num" id="statMes">—</div><div class="lbl">Este mes</div></div>
