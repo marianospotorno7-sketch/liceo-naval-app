@@ -124,6 +124,11 @@ nav.tabs button.active{color:var(--accent);border-top-color:var(--accent);backgr
 .btn2:active{background:var(--accent-dim);}
 .btn-outline{width:100%;background:none;border:1px solid var(--accent);color:var(--accent);font-weight:700;
   font-family:var(--sans);font-size:13px;padding:11px;border-radius:12px;cursor:pointer;margin-bottom:14px;}
+/* Barra roja fija en Cargar (debajo de Gym/Campo/Partido): el jugador carga su propia lesión sin
+   tener que buscarse por nombre -- pedido de Mariano, 28/11. */
+.btn-lesion-propia{width:100%;background:var(--red);border:none;color:#fff;font-weight:800;
+  font-family:var(--sans);font-size:14px;padding:13px;border-radius:12px;cursor:pointer;margin-bottom:18px;
+  box-shadow:0 6px 18px -6px #ef535066;}
 .rankbox{background:var(--panel);border:1px solid var(--border2);border-radius:12px;padding:14px 15px;margin-bottom:14px;}
 .rankbox h3{font-family:var(--mono);font-size:10.5px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.06em;margin-bottom:10px;}
 .rankrow{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid #171b21;font-size:12.5px;}
@@ -332,6 +337,67 @@ legend{font-family:var(--mono);font-size:10.5px;color:var(--gold-bright);font-we
       <button class="pill" data-carga="partido">🏉 Partido</button>
     </div>
 
+    <button id="btnCargarLesionPropia" class="btn-lesion-propia">🩹 Cargar lesión</button>
+    <div id="lesionPropiaBox" class="hidden">
+      <div class="exgroup-title">🩹 Cargar mi lesión</div>
+      <div class="fitem">
+        <label>Fecha</label>
+        <input type="date" id="lpFecha">
+      </div>
+      <div class="fitem">
+        <label>Contexto</label>
+        <select id="lpContexto">
+          <option value="PARTIDO">Partido</option>
+          <option value="ENTRENAMIENTO">Entrenamiento</option>
+        </select>
+      </div>
+      <div class="fitem" id="lpMinutoWrap">
+        <label>Minuto</label>
+        <select id="lpMinuto">
+          <option value="0-20">0-20</option><option value="20-40">20-40</option>
+          <option value="40-60">40-60</option><option value="60-80">60-80</option>
+        </select>
+      </div>
+      <div class="fitem">
+        <label>Zona</label>
+        <select id="lpZona"><option value="">Elegí la zona</option></select>
+      </div>
+      <div class="fitem">
+        <label>Lado</label>
+        <select id="lpLado"><option value="">Elegí el lado</option></select>
+      </div>
+      <div class="fitem">
+        <label>Tipo de lesión</label>
+        <select id="lpTipo"><option value="">Elegí el tipo</option></select>
+      </div>
+      <div class="fitem">
+        <label>Diagnóstico</label>
+        <select id="lpDiagnostico"><option value="">Elegí el diagnóstico</option></select>
+      </div>
+      <div class="fitem">
+        <label>¿Es recurrencia?</label>
+        <select id="lpRecurrencia"><option value="">Elegí</option></select>
+      </div>
+      <div class="fitem">
+        <label>Vuelta al juego (estimada)</label>
+        <select id="lpVuelta"><option value="">Elegí</option></select>
+      </div>
+      <div class="fitem">
+        <label>Causa</label>
+        <select id="lpCausa"><option value="">Elegí la causa</option></select>
+      </div>
+      <div class="fitem">
+        <label>Mecanismo</label>
+        <select id="lpMecanismo"><option value="">Elegí el mecanismo</option></select>
+      </div>
+      <div class="fitem">
+        <label>Detalle (opcional)</label>
+        <input type="text" id="lpDetalle" maxlength="300" placeholder="Observaciones adicionales">
+      </div>
+      <button id="lpEnviarBtn">Cargar lesión</button>
+      <div id="lpMsg" style="text-align:center;font-family:var(--mono);font-size:12px;margin-top:8px;"></div>
+    </div>
+
     <div class="fitem" id="cFechaWrap">
       <label>Fecha</label>
       <input type="date" id="cFecha">
@@ -349,7 +415,9 @@ legend{font-family:var(--mono);font-size:10.5px;color:var(--gold-bright);font-we
       <fieldset>
         <legend>Fuerza</legend>
         <div id="campoSentadilla"></div>
+        <div id="campoSentadillaAdelante"></div>
         <div id="campoSentadillaMedia"></div>
+        <div id="campoSentadillaBulgara"></div>
         <div id="campoPesoMuerto"></div>
         <div id="campoDespegue"></div>
         <div id="campoPressBanca"></div>
@@ -490,6 +558,34 @@ legend{font-family:var(--mono);font-size:10.5px;color:var(--gold-bright);font-we
     <div id="partidoBox" class="hidden"></div>
 
     <div id="cumpleBox"></div>
+
+    <div class="exgroup-title">📎 Archivos</div>
+    <div id="archivosSubirBox" class="hidden">
+      <div class="fitem">
+        <label>Título</label>
+        <input type="text" id="arTitulo" maxlength="150" placeholder="Ej. Rutina postemporada">
+      </div>
+      <div class="fitem">
+        <label>Tipo</label>
+        <select id="arTipo">
+          <option value="RUTINA">Rutina</option>
+          <option value="FOTO">Foto</option>
+          <option value="OTRO">Otro</option>
+        </select>
+      </div>
+      <div class="fitem">
+        <label>¿Quién lo ve?</label>
+        <div id="arCamadasBox" class="chiprow" style="flex-wrap:wrap;"></div>
+      </div>
+      <div class="fitem">
+        <label>Archivo (PDF o foto, hasta 10MB)</label>
+        <input type="file" id="arArchivo" accept="application/pdf,image/*">
+      </div>
+      <button id="arSubirBtn" class="btn-outline" style="margin-bottom:0;">Subir archivo</button>
+      <div id="arMsg" style="text-align:center;font-family:var(--mono);font-size:12px;margin:8px 0 14px;"></div>
+    </div>
+    <div id="archivosList"></div>
+
     <div class="exgroup-title">Avisos</div>
     <div id="avisosList"></div>
   </section>

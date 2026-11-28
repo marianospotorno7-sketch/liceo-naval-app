@@ -21,7 +21,7 @@ var EJERCICIOS_FUERZA = ['SENTADILLA', 'PESO MUERTO', 'DESPEGUE', 'PRESS BANCA',
 // Lista solo para la pantalla de Carga: lo mismo + ejercicios que el jugador puede cargar pero
 // que no se muestran en Mis Datos ni en el Ranking (pedido de Mariano, 29/10: Sentadilla Media
 // — el dato queda guardado en la base, simplemente no se ve en la app salvo al cargarlo).
-var EJERCICIOS_FUERZA_CARGA = ['SENTADILLA', 'SENTADILLA MEDIA', 'PESO MUERTO', 'DESPEGUE', 'PRESS BANCA', 'PRESS HOMBRO', 'DOMINADAS'];
+var EJERCICIOS_FUERZA_CARGA = ['SENTADILLA', 'SENTADILLA ADELANTE', 'SENTADILLA MEDIA', 'SENTADILLA 1 PIERNA / BÚLGARA', 'PESO MUERTO', 'DESPEGUE', 'PRESS BANCA', 'PRESS HOMBRO', 'DOMINADAS'];
 // Campo: tiene que ser EXACTAMENTE la misma lista que RANKING_CAMPO en el backend.
 var EJERCICIOS_CAMPO = ['BRONCO', 'VEL MAX'];
 // Unidad para mostrar cada ejercicio en Mis Datos y Ranking (todo lo que no está acá es 'kg').
@@ -37,7 +37,8 @@ function formatearValor_(ej, v) { var p = partesValor_(ej, v); return p.unidad ?
 var CAMPO_ID = {
   'ARRANQUE': 'campoArranque', 'TIRÓN DE ARRANQUE': 'campoTironArranque', 'CARGADA': 'campoCargada',
   'TIRÓN DE CARGADA': 'campoTironCargada', 'SENTADILLA': 'campoSentadilla',
-  'SENTADILLA MEDIA': 'campoSentadillaMedia', 'PESO MUERTO': 'campoPesoMuerto', 'DESPEGUE': 'campoDespegue',
+  'SENTADILLA ADELANTE': 'campoSentadillaAdelante', 'SENTADILLA MEDIA': 'campoSentadillaMedia',
+  'SENTADILLA 1 PIERNA / BÚLGARA': 'campoSentadillaBulgara', 'PESO MUERTO': 'campoPesoMuerto', 'DESPEGUE': 'campoDespegue',
   'PRESS BANCA': 'campoPressBanca', 'PRESS HOMBRO': 'campoPressHombro', 'DOMINADAS': 'campoDominadas'
 };
 // Nombres tal cual están en la base (no se tocan, serían decenas de miles de filas históricas)
@@ -49,7 +50,7 @@ function etiqueta_(nombre) { return ETIQUETAS[nombre] || nombre; }
 // Solo en la pantalla de Carga: lo que se anota como "Sentadilla" en la base es siempre
 // sentadilla PROFUNDA — se aclara acá para que el jugador no cargue otra variante sin darse
 // cuenta. Mis Datos y Ranking siguen mostrando "Sentadilla" como siempre.
-var ETIQUETAS_CARGA = {'SENTADILLA': 'SENTADILLA PROFUNDA'};
+var ETIQUETAS_CARGA = {'SENTADILLA': 'SENTADILLA PROFUNDA', 'SENTADILLA 1 PIERNA / BÚLGARA': 'SENTADILLA BÚLGARA'};
 function etiquetaCarga_(nombre) { return ETIQUETAS_CARGA[nombre] || etiqueta_(nombre); }
 
 // Tiene que ser EXACTAMENTE la misma lista que ZONAS_LESION en el backend.
@@ -93,7 +94,8 @@ var state = {token: null, misDatos: null, ranking: null, rankingEj: 'ARRANQUE', 
   // que alguien escriba, no recién cuando abre esa pantalla -- antes se pedía recién al entrar a
   // Lesiones, y si el jugador escribía rápido el buscador quedaba vacío (bug real, 4/11).
   esMedico: false, jugadoresBusqueda: [], lesionesList: null,
-  coachRankGrupo: 'fuerza', coachRankEj: 'ARRANQUE', coachRanking: null};
+  coachRankGrupo: 'fuerza', coachRankEj: 'ARRANQUE', coachRanking: null,
+  archivos: [], arCamadasElegidas: []};
 
 function configLista_() {
   return CONFIG.CLIENT_ID.indexOf('PENDIENTE') < 0 && CONFIG.BACKEND_URL.indexOf('PENDIENTE') < 0;
@@ -280,6 +282,111 @@ function cargarAvisos_() {
 function cargarJugadoresBusqueda_() {
   backendGet_('jugadoresBusqueda').then(function (d) { state.jugadoresBusqueda = d.jugadores || []; refrescarSugerenciasActivas_(); })
     .catch(function (err) { if (ERRORES_CON_PANTALLA_PROPIA.indexOf(err) >= 0) return; console.error('jugadoresBusqueda', err); });
+}
+
+// ---------------------------------------------------------------------------
+// 📎 Archivos (rutinas, fotos): el cuerpo técnico sube, cada jugador ve solo lo de su camada.
+// Pedido de Mariano (28/11), reemplaza las páginas HTML sueltas por rutina (ej. rutina.html,
+// públicas y sin login) que armaba a mano antes de esto.
+// ---------------------------------------------------------------------------
+function cargarArchivos_() {
+  backendGet_('archivos').then(function (d) { state.archivos = d.archivos || []; renderArchivos_(); })
+    .catch(function (err) { if (ERRORES_CON_PANTALLA_PROPIA.indexOf(err) >= 0) return; console.error('archivos', err); });
+}
+
+function renderArchivos_() {
+  var subirBox = document.getElementById('archivosSubirBox');
+  subirBox.classList.toggle('hidden', !state.esCoach);
+  if (state.esCoach && !subirBox.getAttribute('data-armado')) {
+    subirBox.setAttribute('data-armado', '1');
+    var camadasCargo = state.avisos && state.avisos.camadasCargo;   // null = jefe
+    var opciones = camadasCargo ? camadasCargo : ['TODAS'].concat(CAMADAS_COACH);
+    var box = document.getElementById('arCamadasBox'); box.innerHTML = '';
+    state.arCamadasElegidas = [];
+    opciones.forEach(function (c) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = c;
+      b.onclick = function () {
+        b.classList.toggle('active');
+        var i = state.arCamadasElegidas.indexOf(c);
+        if (b.classList.contains('active')) { if (i < 0) state.arCamadasElegidas.push(c); }
+        else if (i >= 0) state.arCamadasElegidas.splice(i, 1);
+      };
+      box.appendChild(b);
+    });
+  }
+  var list = document.getElementById('archivosList'); list.innerHTML = '';
+  var lista = state.archivos || [];
+  if (!lista.length) { list.innerHTML = '<div class="exempty">Todavía no hay archivos.</div>'; return; }
+  lista.forEach(function (a) {
+    var div = document.createElement('div'); div.className = 'avisocard';
+    var icono = a.tipo == 'RUTINA' ? '📋' : (a.tipo == 'FOTO' ? '🖼' : '📎');
+    var meta = document.createElement('div'); meta.className = 'meta';
+    meta.textContent = fmtFecha_(a.fecha) + (state.esCoach ? ' · ' + a.camadas : '');
+    var texto = document.createElement('div'); texto.className = 'texto';
+    var link = document.createElement('a'); link.href = a.url; link.target = '_blank'; link.rel = 'noopener';
+    link.style.color = 'inherit'; link.textContent = icono + ' ' + a.titulo;
+    texto.appendChild(link);
+    div.appendChild(meta); div.appendChild(texto);
+    if (state.esCoach) {
+      var btn = document.createElement('button'); btn.textContent = 'Borrar';
+      btn.style.cssText = 'margin-top:8px;background:none;border:1px solid var(--red);color:var(--red);font-weight:700;font-family:var(--sans);font-size:11px;padding:6px 12px;border-radius:8px;cursor:pointer;';
+      btn.onclick = function () {
+        if (btn.textContent == 'Borrar') { btn.textContent = '¿Seguro?'; return; }
+        btn.disabled = true; btn.textContent = 'Borrando…';
+        borrarArchivo_(a.id);
+      };
+      div.appendChild(btn);
+    }
+    list.appendChild(div);
+  });
+}
+
+function borrarArchivo_(id) {
+  fetch(CONFIG.BACKEND_URL, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'},
+    body: JSON.stringify({token: state.token, action: 'borrarArchivo', id: id})})
+    .then(function (r) { return r.json(); })
+    .then(function () { cargarArchivos_(); })
+    .catch(function () { cargarArchivos_(); });
+}
+
+var ARCHIVO_MAX_BYTES = 10 * 1024 * 1024;
+
+function subirArchivo_() {
+  var msg = document.getElementById('arMsg');
+  var titulo = document.getElementById('arTitulo').value.trim();
+  var tipo = document.getElementById('arTipo').value;
+  var input = document.getElementById('arArchivo');
+  var archivo = input.files && input.files[0];
+  if (!titulo) { msg.style.color = 'var(--red)'; msg.textContent = 'Poné un título.'; return; }
+  if (!state.arCamadasElegidas.length) { msg.style.color = 'var(--red)'; msg.textContent = 'Elegí al menos una camada.'; return; }
+  if (!archivo) { msg.style.color = 'var(--red)'; msg.textContent = 'Elegí un archivo.'; return; }
+  if (archivo.size > ARCHIVO_MAX_BYTES) { msg.style.color = 'var(--red)'; msg.textContent = 'El archivo pesa más de 10MB.'; return; }
+  if (!configLista_()) { msg.style.color = 'var(--accent)'; msg.textContent = 'Backend sin configurar: no se envió nada de verdad.'; return; }
+  var btn = document.getElementById('arSubirBtn');
+  if (btn.disabled) return;
+  btn.disabled = true;
+  msg.style.color = 'var(--text-dim)'; msg.textContent = 'Subiendo…';
+  var reader = new FileReader();
+  reader.onload = function () {
+    var base64 = String(reader.result).split(',')[1] || '';
+    fetch(CONFIG.BACKEND_URL, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'},
+      body: JSON.stringify({token: state.token, action: 'subirArchivo', titulo: titulo, tipo: tipo,
+        camadas: state.arCamadasElegidas, archivo: base64, nombreArchivo: archivo.name, mimeType: archivo.type})})
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        btn.disabled = false;
+        if (j.error == 'No autorizado') { sesionVencida_(); return; }
+        if (j.error) { msg.style.color = 'var(--red)'; msg.textContent = 'Error: ' + j.error; return; }
+        msg.style.color = 'var(--green)'; msg.textContent = '¡Archivo subido!';
+        document.getElementById('arTitulo').value = ''; input.value = '';
+        document.querySelectorAll('#arCamadasBox .chip.active').forEach(function (b) { b.classList.remove('active'); });
+        state.arCamadasElegidas = [];
+        cargarArchivos_();
+      })
+      .catch(function () { btn.disabled = false; msg.style.color = 'var(--red)'; msg.textContent = 'No se pudo conectar. Probá de nuevo.'; });
+  };
+  reader.onerror = function () { btn.disabled = false; msg.style.color = 'var(--red)'; msg.textContent = 'No se pudo leer el archivo.'; };
+  reader.readAsDataURL(archivo);
 }
 
 // Si la lista de jugadores llega DESPUÉS de que alguien ya empezó a escribir en un buscador
@@ -1189,6 +1296,46 @@ function enviarLesion_() {
     .catch(function () { btn.disabled = false; msg.style.color = 'var(--red)'; msg.textContent = 'No se pudo conectar. Probá de nuevo.'; });
 }
 
+// Lesión que carga el jugador sobre sí mismo (botón rojo en Cargar, pedido de Mariano, 28/11) --
+// mismas listas cerradas que la pantalla clínica, pero sin buscador de jugador: el backend
+// (registrarLesionPropia_) siempre usa el dueño del token, nunca lo que mande el frontend.
+function enviarLesionPropia_() {
+  var msg = document.getElementById('lpMsg');
+  var contexto = document.getElementById('lpContexto').value;
+  var body = {
+    token: state.token, action: 'registrarLesionPropia',
+    fecha: document.getElementById('lpFecha').value, contexto: contexto,
+    minuto: contexto == 'PARTIDO' ? document.getElementById('lpMinuto').value : '',
+    zona: document.getElementById('lpZona').value, lado: document.getElementById('lpLado').value,
+    tipo: document.getElementById('lpTipo').value, diagnostico: document.getElementById('lpDiagnostico').value,
+    recurrencia: document.getElementById('lpRecurrencia').value, causa: document.getElementById('lpCausa').value,
+    mecanismo: document.getElementById('lpMecanismo').value, vueltaJuego: document.getElementById('lpVuelta').value,
+    detalle: document.getElementById('lpDetalle').value.trim()
+  };
+  if (!body.zona || !body.lado || !body.tipo || !body.diagnostico || !body.recurrencia || !body.causa || !body.mecanismo || !body.vueltaJuego) {
+    msg.style.color = 'var(--red)'; msg.textContent = 'Completá todos los campos.'; return;
+  }
+  if (contexto == 'PARTIDO' && !body.minuto) { msg.style.color = 'var(--red)'; msg.textContent = 'Elegí el minuto.'; return; }
+  if (!configLista_()) { msg.style.color = 'var(--accent)'; msg.textContent = 'Backend sin configurar: no se envió nada de verdad.'; return; }
+  var btn = document.getElementById('lpEnviarBtn');
+  if (btn.disabled) return;
+  btn.disabled = true;
+  msg.style.color = 'var(--text-dim)'; msg.textContent = 'Enviando…';
+  fetch(CONFIG.BACKEND_URL, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify(body)})
+    .then(function (r) { return r.json(); })
+    .then(function (j) {
+      btn.disabled = false;
+      if (j.error == 'No autorizado') { sesionVencida_(); return; }
+      if (j.error) { msg.style.color = 'var(--red)'; msg.textContent = 'Error: ' + j.error; return; }
+      msg.style.color = 'var(--green)'; msg.textContent = '¡Lesión cargada!';
+      document.getElementById('lpDetalle').value = '';
+      ['lpZona', 'lpLado', 'lpTipo', 'lpDiagnostico', 'lpRecurrencia', 'lpCausa', 'lpMecanismo', 'lpVuelta'].forEach(function (id) {
+        document.getElementById(id).value = '';
+      });
+    })
+    .catch(function () { btn.disabled = false; msg.style.color = 'var(--red)'; msg.textContent = 'No se pudo conectar. Probá de nuevo.'; });
+}
+
 // ---------------------------------------------------------------------------
 // Navegación entre pantallas
 // ---------------------------------------------------------------------------
@@ -1208,7 +1355,7 @@ function irAPantalla_(nombre) {
     if (state.misDatos && !state.ranking) cargarRanking_();
   }
   if (nombre == 'Carga') pintarCamposCarga_();
-  if (nombre == 'Avisos') { cargarAvisos_(); marcarAvisosVistos_(); document.getElementById('avBadge').classList.add('hidden'); }
+  if (nombre == 'Avisos') { cargarAvisos_(); cargarArchivos_(); marcarAvisosVistos_(); document.getElementById('avBadge').classList.add('hidden'); }
   if (nombre == 'Revisar') cargarRevisar_();
   if (nombre == 'Lesiones') pintarCamposLesion_();
 }
@@ -1256,6 +1403,7 @@ document.addEventListener('DOMContentLoaded', function () {
   document.getElementById('mailEnviarBtn').onclick = enviarInformePorMail_;
   document.getElementById('imprimirBtn').onclick = function () { window.print(); };
   document.getElementById('excelBtn').onclick = descargarExcel_;
+  document.getElementById('arSubirBtn').onclick = subirArchivo_;
 
   function llenarSelect_(id, lista) {
     var sel = document.getElementById(id);
@@ -1270,6 +1418,26 @@ document.addEventListener('DOMContentLoaded', function () {
   llenarSelect_('lesMecanismo', MECANISMOS_LESION);
   llenarSelect_('lesVuelta', VUELTA_JUEGO_LESION);
   document.getElementById('lesEnviarBtn').onclick = enviarLesion_;
+  llenarSelect_('lpZona', ZONAS_LESION_CLINICA);
+  llenarSelect_('lpLado', LADOS_LESION);
+  llenarSelect_('lpTipo', TIPOS_LESION_CLINICA);
+  llenarSelect_('lpDiagnostico', DIAGNOSTICOS_LESION);
+  llenarSelect_('lpRecurrencia', RECURRENCIA_LESION);
+  llenarSelect_('lpCausa', CAUSAS_LESION);
+  llenarSelect_('lpMecanismo', MECANISMOS_LESION);
+  llenarSelect_('lpVuelta', VUELTA_JUEGO_LESION);
+  document.getElementById('lpEnviarBtn').onclick = enviarLesionPropia_;
+  document.getElementById('lpContexto').onchange = function (e) {
+    document.getElementById('lpMinutoWrap').classList.toggle('hidden', e.target.value != 'PARTIDO');
+  };
+  document.getElementById('btnCargarLesionPropia').onclick = function () {
+    var box = document.getElementById('lesionPropiaBox');
+    var abria = box.classList.contains('hidden');
+    box.classList.toggle('hidden');
+    if (abria && !document.getElementById('lpFecha').value) {
+      document.getElementById('lpFecha').value = new Date().toISOString().slice(0, 10);
+    }
+  };
   document.getElementById('lesContexto').onchange = function (e) {
     document.getElementById('lesMinutoWrap').classList.toggle('hidden', e.target.value != 'PARTIDO');
   };
