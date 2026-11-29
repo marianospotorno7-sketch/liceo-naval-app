@@ -57,7 +57,7 @@ function etiquetaCarga_(nombre) { return ETIQUETAS_CARGA[nombre] || etiqueta_(no
 var ZONAS_LESION = ['Cabeza / conmoción', 'Cuello', 'Hombro', 'Brazo / codo', 'Mano / muñeca', 'Pecho / costillas',
   'Espalda / lumbar', 'Cadera / ingle', 'Muslo anterior (cuádriceps)', 'Muslo posterior (isquios)', 'Rodilla',
   'Pierna / gemelo', 'Tobillo', 'Pie', 'Otra'];
-var CAMADAS_COACH = ['M15', 'M16', 'M17', 'M19', 'PLANTEL', 'G2 PS'];
+var CAMADAS_COACH = ['M15', 'M16', 'M17', 'M19', 'PLANTEL SUPERIOR'];
 
 // Listas cerradas de la pantalla Lesiones (cuerpo médico / PFs) -- tienen que ser EXACTAMENTE
 // las mismas que las del backend (apps_script_base_liceo.gs).
@@ -859,37 +859,25 @@ function renderSolicitudes_() {
     meta.textContent = (s.camada || 'sin camada') + ' · ' + (s.puesto || 'sin puesto') + (s.conocido ? ' · ✅ ya puede entrar (matcheó con la base)' : ' · 🔒 bloqueado hasta aprobar');
     var texto = document.createElement('div'); texto.className = 'texto'; texto.textContent = s.nombre + ' — ' + s.email;
     div.appendChild(meta); div.appendChild(texto);
-    // PLANTEL/G2 PS se corrigen acá (mismo "Superior" del form ambiguo entre las dos) -- M15..M19
-    // no se puede, es la fecha de nacimiento la que decide esa camada, no algo elegible a mano.
-    var selMayores = null;
-    if (s.camada == 'PLANTEL' || s.camada == 'G2 PS') {
-      selMayores = document.createElement('select');
-      selMayores.style.cssText = 'width:100%;font-family:var(--mono);font-size:13px;background:var(--panel2);border:1px solid var(--border2);color:var(--text);padding:8px 10px;border-radius:9px;margin-top:8px;';
-      ['PLANTEL', 'G2 PS'].forEach(function (c) {
-        var o = document.createElement('option'); o.value = c; o.textContent = c; if (c == s.camada) o.selected = true;
-        selMayores.appendChild(o);
-      });
-      div.appendChild(selMayores);
-    }
     var botones = document.createElement('div'); botones.style.cssText = 'display:flex;gap:8px;margin-top:10px;';
     var ok = document.createElement('button'); ok.textContent = 'Aprobar';
     ok.style.cssText = 'flex:1;background:var(--green);border:none;color:#06222e;font-weight:800;font-family:var(--sans);font-size:13px;padding:9px;border-radius:9px;cursor:pointer;';
-    ok.onclick = function () { resolverSolicitud_(s.email, true, s.nombre, selMayores ? selMayores.value : null); };
+    ok.onclick = function () { resolverSolicitud_(s.email, true, s.nombre); };
     var no = document.createElement('button'); no.textContent = 'Rechazar';
     no.style.cssText = 'flex:1;background:var(--panel2);border:1px solid var(--border2);color:var(--text-mid);font-weight:700;font-family:var(--sans);font-size:13px;padding:9px;border-radius:9px;cursor:pointer;';
-    no.onclick = function () { resolverSolicitud_(s.email, false, s.nombre, null); };
+    no.onclick = function () { resolverSolicitud_(s.email, false, s.nombre); };
     botones.appendChild(ok); botones.appendChild(no);
     div.appendChild(botones);
     box.appendChild(div);
   });
 }
 
-function resolverSolicitud_(email, aprobar, nombre, mayores) {
+function resolverSolicitud_(email, aprobar, nombre) {
   if (!configLista_()) return;
   var msg = document.getElementById('solicitudMsg');
   msg.style.color = 'var(--text-dim)'; msg.textContent = (aprobar ? 'Aprobando' : 'Rechazando') + ' a ' + nombre + '…';
   fetch(CONFIG.BACKEND_URL, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'},
-    body: JSON.stringify({token: state.token, action: 'resolverSolicitud', email: email, aprobar: aprobar, mayores: mayores})})
+    body: JSON.stringify({token: state.token, action: 'resolverSolicitud', email: email, aprobar: aprobar})})
     .then(function (r) { return r.json(); })
     .then(function (j) {
       if (j.error) { msg.style.color = 'var(--red)'; msg.textContent = 'Error: ' + j.error; return; }
