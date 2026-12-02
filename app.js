@@ -212,7 +212,7 @@ function entrarComoCoach_() {
   document.getElementById('hCamada').textContent = 'Liceo Naval';
   document.querySelectorAll('.tab').forEach(function (t) {
     var pantalla = t.getAttribute('data-screen');
-    t.style.display = (pantalla == 'Avisos' || pantalla == 'Ranking' || pantalla == 'Revisar' || pantalla == 'Lesiones') ? '' : 'none';
+    t.style.display = (pantalla == 'Avisos' || pantalla == 'Ranking' || pantalla == 'Revisar' || pantalla == 'Lesiones' || pantalla == 'Rutinas') ? '' : 'none';
   });
   irAPantalla_('Avisos');
   cargarAvisos_();
