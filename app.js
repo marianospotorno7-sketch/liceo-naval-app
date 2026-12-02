@@ -1065,17 +1065,33 @@ function renderPartidoRol_() {
 // ejercicio (puesto, récord y fecha) -- "topsClub" se pide recién acá, no en cada carga de
 // Avisos, porque solo hace falta en este caso puntual.
 function detenerTickerAvisos_() {
-  if (state.tickerInterval) { clearInterval(state.tickerInterval); state.tickerInterval = null; }
+  if (state.tickerInterval) { clearTimeout(state.tickerInterval); state.tickerInterval = null; }
 }
 
 function construirSlidesTicker_(d, tops) {
+  var cumples = (d.cumpleanos || []).filter(function (c) { return c.hoy; })
+    .map(function (c) { return {tipo: 'cumple', nombre: c.nombre, foto: c.foto}; });
+  var records = (tops || []).map(function (t) {
+    return {tipo: 'record', ejercicio: t.ejercicio, nombre: t.nombre, puesto: t.puesto, valor: t.valor, fecha: t.fecha, foto: t.foto, ambito: t.ambito, camada: t.camada, posicion: t.posicion};
+  });
+  // Al azar (pedido de Mariano, 2/12) -- se mezcla una sola vez al abrir Avisos, no en cada vuelta,
+  // para que el orden no cambie mientras uno lo está mirando.
+  for (var i = records.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1));
+    var tmp = records[i]; records[i] = records[j]; records[j] = tmp;
+  }
+  if (!cumples.length) return records;
+  // El cumpleaños "es muy importante" (Mariano, 2/12): con el top 10 completo puede haber
+  // muchísimos récords -- si el cumpleaños entrara una sola vez más en esa mezcla, podría tardar
+  // minutos en aparecer. Se intercala a mano cada 4 slides (y se repite si hay más de uno) para
+  // que salga seguido, no una vez perdido entre el resto.
   var slides = [];
-  (d.cumpleanos || []).filter(function (c) { return c.hoy; }).forEach(function (c) {
-    slides.push({tipo: 'cumple', nombre: c.nombre, foto: c.foto});
+  var ci = 0;
+  records.forEach(function (r, idx) {
+    slides.push(r);
+    if ((idx + 1) % 4 == 0) { slides.push(cumples[ci % cumples.length]); ci++; }
   });
-  (tops || []).forEach(function (t) {
-    slides.push({tipo: 'record', ejercicio: t.ejercicio, nombre: t.nombre, puesto: t.puesto, valor: t.valor, fecha: t.fecha, foto: t.foto, ambito: t.ambito, camada: t.camada});
-  });
+  if (!slides.length || slides[slides.length - 1].tipo != 'cumple') slides.push(cumples[0]);
   return slides;
 }
 
@@ -1083,15 +1099,20 @@ function renderSlideTicker_(box, slides, i) {
   box.innerHTML = '';
   var s = slides[i];
   var av = avatarEl_(s.foto); av.className += ' tkAvatar';
-  var titulo = document.createElement('div'); titulo.className = 'tkTitulo';
-  titulo.textContent = s.tipo == 'cumple' ? '🎂 Cumple hoy' :
-    '🏆 1° ' + (s.ambito == 'camada' ? 'de ' + s.camada : 'del club') + ' — ' + etiqueta_(s.ejercicio);
-  var nombre = document.createElement('div'); nombre.className = 'tkNombre'; nombre.textContent = s.nombre;
-  box.appendChild(av); box.appendChild(titulo); box.appendChild(nombre);
-  if (s.tipo == 'record') {
+  box.appendChild(av);
+  if (s.tipo == 'cumple') {
+    var titulo = document.createElement('div'); titulo.className = 'tkTitulo'; titulo.textContent = '🎂 Cumple hoy';
+    var nombre = document.createElement('div'); nombre.className = 'tkNombre'; nombre.textContent = s.nombre;
+    box.appendChild(titulo); box.appendChild(nombre);
+  } else {
+    var tag = document.createElement('div'); tag.className = 'tkTag ' + (s.ambito == 'camada' ? 'camada' : 'club');
+    tag.textContent = s.ambito == 'camada' ? s.camada : 'CLUB';
+    var pos = document.createElement('div'); pos.className = 'tkPos'; pos.textContent = s.posicion + '°';
+    var ej = document.createElement('div'); ej.className = 'tkTitulo'; ej.textContent = etiqueta_(s.ejercicio);
+    var nombre2 = document.createElement('div'); nombre2.className = 'tkNombre'; nombre2.textContent = s.nombre;
     var sub = document.createElement('div'); sub.className = 'tkSub';
     sub.textContent = (s.puesto ? s.puesto + ' · ' : '') + formatearValor_(s.ejercicio, s.valor) + ' · ' + fmtFecha_(s.fecha);
-    box.appendChild(sub);
+    box.appendChild(tag); box.appendChild(pos); box.appendChild(ej); box.appendChild(nombre2); box.appendChild(sub);
   }
   if (slides.length > 1) {
     var dots = document.createElement('div'); dots.className = 'tkDots';
@@ -1108,10 +1129,14 @@ function iniciarTickerAvisos_(d) {
     var slides = construirSlidesTicker_(d, r.tops);
     if (!slides.length) { box.outerHTML = '<div class="exempty">Todavía no hay avisos.</div>'; return; }
     var i = 0;
-    renderSlideTicker_(box, slides, i);
-    if (slides.length > 1) {
-      state.tickerInterval = setInterval(function () { i = (i + 1) % slides.length; renderSlideTicker_(box, slides, i); }, 1500);
+    function avanzar_() {
+      renderSlideTicker_(box, slides, i);
+      // Más segundos para el 1° de cada lista y para el cumpleaños -- "es muy importante" (pedido
+      // de Mariano, 2/12): se quedan más tiempo en pantalla que el resto del top 10.
+      var dur = slides[i].tipo == 'cumple' || (slides[i].tipo == 'record' && slides[i].posicion == 1) ? 3200 : 1500;
+      state.tickerInterval = setTimeout(function () { i = (i + 1) % slides.length; avanzar_(); }, dur);
     }
+    avanzar_();
   }).catch(function (err) { if (ERRORES_CON_PANTALLA_PROPIA.indexOf(err) < 0) box.outerHTML = '<div class="exempty">Todavía no hay avisos.</div>'; });
 }
 
