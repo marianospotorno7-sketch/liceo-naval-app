@@ -156,6 +156,27 @@ nav.tabs button.active{color:var(--accent);border-top-color:var(--accent);backgr
 #mifotoSubirBtn{background:var(--accent);border:none;color:#06222e;}
 #mifotoBorrarBtn{background:none;border:1px solid var(--red);color:var(--red);}
 
+/* Línea de tiempo (Progreso) */
+.progresoGrid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:14px;}
+.progresoCard{background:var(--panel);border:1px solid var(--border2);border-radius:11px;padding:10px 11px;cursor:pointer;}
+.progresoCard.active{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent-dim) inset;}
+.progresoCard .pnombre{font-family:var(--mono);font-size:9.5px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.03em;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.progresoCard .pvalor{font-weight:800;font-size:15px;margin-bottom:4px;}
+.progresoCard .pvalor small{font-size:10px;font-weight:600;color:var(--text-dim);}
+.progresoCard .pspark{height:28px;color:var(--accent);margin-bottom:4px;}
+.progresoCard .pspark svg{display:block;}
+.progresoCard .pdelta{font-family:var(--mono);font-size:10px;}
+.progresoCard .pdelta.up{color:var(--green);}
+.progresoCard .pdelta.down{color:var(--red);}
+.progresoCard .pdelta.flat{color:var(--text-dim);}
+#progresoDetalle{background:var(--panel);border:1px solid var(--border2);border-radius:12px;padding:14px 15px;margin-bottom:16px;}
+#progresoDetalle .pdtitulo{font-weight:800;font-size:13.5px;margin-bottom:10px;}
+#progresoDetalle .pdchart{height:140px;color:var(--accent);margin-bottom:10px;}
+#progresoDetalle .pdchart svg{display:block;}
+#progresoDetalle .pdrow{display:flex;justify-content:space-between;font-family:var(--mono);font-size:11.5px;padding:6px 0;border-bottom:1px solid #171b21;}
+#progresoDetalle .pdrow:last-child{border-bottom:none;}
+#progresoDetalle .pdrow .pdval{font-weight:800;}
+
 /* ---------- Carga ---------- */
 fieldset{border:1px solid var(--border2);border-radius:12px;margin:0 0 14px;padding:12px 14px;}
 legend{font-family:var(--mono);font-size:10.5px;color:var(--gold-bright);font-weight:700;text-transform:uppercase;letter-spacing:.1em;padding:0 6px;}
@@ -191,6 +212,9 @@ legend{font-family:var(--mono);font-size:10.5px;color:var(--gold-bright);font-we
 .avisocard.unread .meta{color:var(--accent);}
 .avisocard .meta{font-family:var(--mono);font-size:9.5px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.04em;margin-bottom:5px;}
 .avisocard .texto{font-size:13.5px;}
+.avisocard .adjunto{margin-top:10px;border-radius:9px;overflow:hidden;border:1px solid var(--border2);}
+.avisocard .adjunto img{display:block;width:100%;max-height:260px;object-fit:cover;}
+.avisocard .adjunto iframe{display:block;width:100%;height:220px;border:none;}
 /* Buscador de nombre de jugador (Avisos, Lesiones, Ver como jugador, Enviar por mail): mismo
    patrón en los 4 -- input + caja de sugerencias absoluta debajo, por eso una sola clase
    compartida en vez de repetir el bloque por cada id (más fácil de mantener/replicar). */
@@ -264,6 +288,10 @@ legend{font-family:var(--mono);font-size:10.5px;color:var(--gold-bright);font-we
       <div class="statbox"><div class="num" id="statPartidos">—</div><div class="lbl">Partidos jugados</div></div>
       <div class="statbox"><div class="num" id="statMinutos">—</div><div class="lbl">Minutos jugados</div></div>
     </div>
+    <div class="exgroup-title">📈 Línea de tiempo</div>
+    <div id="progresoGrid" class="progresoGrid"></div>
+    <div id="progresoDetalle" class="hidden"></div>
+
     <div class="exgroup-title">Potencia</div>
     <div id="grupoPotencia"></div>
     <div class="exgroup-title">Fuerza</div>
@@ -571,6 +599,10 @@ legend{font-family:var(--mono);font-size:10.5px;color:var(--gold-bright);font-we
       <div class="fitem">
         <label>Mensaje</label>
         <input type="text" id="avTexto" placeholder="Escribí el aviso...">
+      </div>
+      <div class="fitem">
+        <label>Adjuntar foto, PDF o video corto (opcional, hasta 15MB)</label>
+        <input type="file" id="avAdjunto" accept="image/*,application/pdf,video/*">
       </div>
       <button id="avEnviarBtn">Enviar aviso</button>
       <div id="avMsg" style="text-align:center;font-family:var(--mono);font-size:12px;margin:8px 0 18px;"></div>

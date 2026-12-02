@@ -443,8 +443,92 @@ function tarjetaEj_(nombre, d) {
   return div;
 }
 
+// ---------------------------------------------------------------------------
+// Línea de tiempo (Progreso) -- pedido de Mariano (2/12), inspirado en la Línea de tiempo del
+// panel de rendimiento: un gráfico simple por ejercicio (+ Peso Corporal) con la evolución de
+// sus propios testeos, tocando la tarjeta para ver el detalle. Solo del jugador logueado --
+// a diferencia del panel, acá no hay selector de jugador, cada uno ve lo suyo.
+var EJERCICIOS_PROGRESO = EJERCICIOS_POTENCIA.concat(EJERCICIOS_FUERZA).concat(['SALTO HORIZONTAL']).concat(EJERCICIOS_CAMPO).concat(['PESO CORPORAL']);
+// Tiene que ser EXACTAMENTE la misma lista que los "menor: true" del catálogo EJ en el backend.
+var MENOR_ES_MEJOR = ['BRONCO'];
+
+function sparklineSvg_(serie, height) {
+  if (!serie || serie.length < 2) return '';
+  var vals = serie.map(function (p) { return p.valor; });
+  var min = Math.min.apply(null, vals), max = Math.max.apply(null, vals);
+  var span = max - min || 1;
+  var n = serie.length, w = 100;
+  var pts = serie.map(function (p, i) {
+    var x = n === 1 ? w / 2 : (i / (n - 1)) * w;
+    var y = height - ((p.valor - min) / span) * height;
+    return x.toFixed(1) + ',' + y.toFixed(1);
+  }).join(' ');
+  return '<svg viewBox="0 0 ' + w + ' ' + height + '" preserveAspectRatio="none" width="100%" height="' + height + '">' +
+    '<polyline points="' + pts + '" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+}
+
+function deltaProgreso_(nombre, serie, desdeInicio) {
+  if (!serie || serie.length < 2) return {texto: 'Único registro', clase: 'flat'};
+  var actual = serie[serie.length - 1].valor;
+  var base = desdeInicio ? serie[0].valor : serie[serie.length - 2].valor;
+  var delta = actual - base;
+  if (!delta) return {texto: 'Sin cambios', clase: 'flat'};
+  var mejora = MENOR_ES_MEJOR.indexOf(nombre) >= 0 ? delta < 0 : delta > 0;
+  var p = partesValor_(nombre, Math.abs(Math.round(delta * 100) / 100));
+  var signo = delta > 0 ? '+' : '-';
+  return {texto: (mejora ? '▲ ' : '▼ ') + signo + p.num + (p.unidad ? ' ' + p.unidad : '') + (desdeInicio ? ' desde el inicio' : ' vs. anterior'), clase: mejora ? 'up' : 'down'};
+}
+
+function abrirDetalleProgreso_(nombre, serie) {
+  var box = document.getElementById('progresoDetalle');
+  document.querySelectorAll('.progresoCard').forEach(function (c) { c.classList.toggle('active', c.getAttribute('data-ej') == nombre); });
+  if (state.progresoAbierto == nombre) {
+    state.progresoAbierto = null;
+    box.classList.add('hidden'); box.innerHTML = '';
+    document.querySelectorAll('.progresoCard').forEach(function (c) { c.classList.remove('active'); });
+    return;
+  }
+  state.progresoAbierto = nombre;
+  box.classList.remove('hidden');
+  box.innerHTML = '';
+  var titulo = document.createElement('div'); titulo.className = 'pdtitulo'; titulo.textContent = etiqueta_(nombre) + ' — línea de tiempo';
+  box.appendChild(titulo);
+  var chart = document.createElement('div'); chart.className = 'pdchart'; chart.innerHTML = sparklineSvg_(serie, 140);
+  box.appendChild(chart);
+  serie.slice().reverse().forEach(function (p) {
+    var row = document.createElement('div'); row.className = 'pdrow';
+    var f = document.createElement('div'); f.textContent = fmtFecha_(p.fecha);
+    var v = document.createElement('div'); v.className = 'pdval'; v.textContent = formatearValor_(nombre, p.valor);
+    row.appendChild(f); row.appendChild(v);
+    box.appendChild(row);
+  });
+}
+
+function renderProgreso_(d) {
+  var grid = document.getElementById('progresoGrid'); grid.innerHTML = '';
+  state.progresoAbierto = null;
+  document.getElementById('progresoDetalle').classList.add('hidden');
+  EJERCICIOS_PROGRESO.forEach(function (nombre) {
+    var ejd = d.ejercicios[nombre];
+    if (!ejd || !ejd.evolucion || !ejd.evolucion.length) return;
+    var serie = ejd.evolucion;
+    var card = document.createElement('div'); card.className = 'progresoCard'; card.setAttribute('data-ej', nombre);
+    var nom = document.createElement('div'); nom.className = 'pnombre'; nom.textContent = etiqueta_(nombre);
+    var pa = partesValor_(nombre, ejd.actual);
+    var val = document.createElement('div'); val.className = 'pvalor'; val.innerHTML = pa.num + (pa.unidad ? ' <small>' + pa.unidad + '</small>' : '');
+    var spark = document.createElement('div'); spark.className = 'pspark'; spark.innerHTML = sparklineSvg_(serie, 28);
+    var delta = deltaProgreso_(nombre, serie, false);
+    var del = document.createElement('div'); del.className = 'pdelta ' + delta.clase; del.textContent = delta.texto;
+    card.appendChild(nom); card.appendChild(val); card.appendChild(spark); card.appendChild(del);
+    card.onclick = function () { abrirDetalleProgreso_(nombre, serie); };
+    grid.appendChild(card);
+  });
+  if (!grid.children.length) grid.innerHTML = '<div class="exempty">Todavía no hay testeos para mostrar evolución.</div>';
+}
+
 function renderMisDatos_(d) {
   state.misDatos = d;
+  renderProgreso_(d);
   document.getElementById('hNombre').textContent = d.nombre;
   document.getElementById('hCamada').textContent = d.puesto || '';
 
@@ -1012,6 +1096,17 @@ function renderAvisos_() {
     meta.textContent = fmtFechaHora_(a.fecha) + (state.esCoach ? ' · ' + destinoTexto_(a) : '');
     var texto = document.createElement('div'); texto.className = 'texto'; texto.textContent = a.texto;
     div.appendChild(meta); div.appendChild(texto);
+    if (a.adjuntoUrl) {
+      var adj = document.createElement('div'); adj.className = 'adjunto';
+      if (a.adjuntoTipo == 'FOTO') {
+        var img = document.createElement('img'); img.src = a.adjuntoUrl; img.alt = '';
+        adj.appendChild(img);
+      } else {
+        var ifr = document.createElement('iframe'); ifr.src = a.adjuntoUrl; ifr.allow = 'autoplay'; ifr.loading = 'lazy';
+        adj.appendChild(ifr);
+      }
+      div.appendChild(adj);
+    }
     list.appendChild(div);
   });
 }
@@ -1075,31 +1170,46 @@ function renderSugerenciasJugadorLesion_(q) { renderSugerenciasNombre_('lesJugad
 function renderSugerenciasPreview_(q) { renderSugerenciasNombre_('previewJugadorSugerencias', 'previewInput', state.jugadoresBusqueda, q); }
 function renderSugerenciasMail_(q) { renderSugerenciasNombre_('mailJugadorSugerencias', 'mailJugador', state.jugadoresBusqueda, q); }
 
+var AVISO_ADJUNTO_MAX_BYTES = 15 * 1024 * 1024;
+
 function enviarAviso_() {
   var msg = document.getElementById('avMsg');
   var texto = document.getElementById('avTexto').value.trim();
   var destinoTipo = document.getElementById('avDestinoTipo').value;
   var destinoValor = destinoTipo == 'CAMADA' ? document.getElementById('avCamada').value
     : destinoTipo == 'JUGADOR' ? document.getElementById('avJugador').value.trim() : '';
+  var adjInput = document.getElementById('avAdjunto');
+  var adjunto = adjInput.files && adjInput.files[0];
   if (!texto) { msg.style.color = 'var(--red)'; msg.textContent = 'Escribí un mensaje.'; return; }
   if (destinoTipo == 'JUGADOR' && !destinoValor) { msg.style.color = 'var(--red)'; msg.textContent = 'Escribí el nombre del jugador.'; return; }
+  if (adjunto && adjunto.size > AVISO_ADJUNTO_MAX_BYTES) { msg.style.color = 'var(--red)'; msg.textContent = 'El adjunto pesa más de 15MB.'; return; }
   if (!configLista_()) { msg.style.color = 'var(--accent)'; msg.textContent = 'Backend sin configurar: no se envió nada de verdad.'; return; }
   var btn = document.getElementById('avEnviarBtn');
   if (btn.disabled) return;   // evita doble envío por doble tap mientras ya está en curso
   btn.disabled = true;
   msg.style.color = 'var(--text-dim)'; msg.textContent = 'Enviando…';
-  fetch(CONFIG.BACKEND_URL, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'},
-    body: JSON.stringify({token: state.token, action: 'enviarAviso', destinoTipo: destinoTipo, destinoValor: destinoValor, texto: texto})})
-    .then(function (r) { return r.json(); })
-    .then(function (j) {
-      btn.disabled = false;
-      if (j.error == 'No autorizado') { sesionVencida_(); return; }
-      if (j.error) { msg.style.color = 'var(--red)'; msg.textContent = 'Error: ' + j.error; return; }
-      msg.style.color = 'var(--green)'; msg.textContent = '¡Aviso enviado!';
-      document.getElementById('avTexto').value = '';
-      cargarAvisos_();
-    })
-    .catch(function () { btn.disabled = false; msg.style.color = 'var(--red)'; msg.textContent = 'No se pudo conectar. Probá de nuevo.'; });
+  function mandar_(extra) {
+    var payload = {token: state.token, action: 'enviarAviso', destinoTipo: destinoTipo, destinoValor: destinoValor, texto: texto};
+    if (extra) { payload.adjunto = extra.adjunto; payload.adjuntoMime = extra.adjuntoMime; payload.adjuntoNombre = extra.adjuntoNombre; }
+    fetch(CONFIG.BACKEND_URL, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify(payload)})
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        btn.disabled = false;
+        if (j.error == 'No autorizado') { sesionVencida_(); return; }
+        if (j.error) { msg.style.color = 'var(--red)'; msg.textContent = 'Error: ' + j.error; return; }
+        msg.style.color = 'var(--green)'; msg.textContent = '¡Aviso enviado!';
+        document.getElementById('avTexto').value = ''; adjInput.value = '';
+        cargarAvisos_();
+      })
+      .catch(function () { btn.disabled = false; msg.style.color = 'var(--red)'; msg.textContent = 'No se pudo conectar. Probá de nuevo.'; });
+  }
+  if (!adjunto) { mandar_(null); return; }
+  var reader = new FileReader();
+  reader.onload = function () {
+    mandar_({adjunto: String(reader.result).split(',')[1] || '', adjuntoMime: adjunto.type, adjuntoNombre: adjunto.name});
+  };
+  reader.onerror = function () { btn.disabled = false; msg.style.color = 'var(--red)'; msg.textContent = 'No se pudo leer el adjunto.'; };
+  reader.readAsDataURL(adjunto);
 }
 
 // ---------------------------------------------------------------------------
