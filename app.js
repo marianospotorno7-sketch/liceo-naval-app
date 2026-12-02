@@ -1060,6 +1060,61 @@ function renderPartidoRol_() {
   renderGrupoEmails_('partidoBox', '⚙️ Partido en Vivo (todo el club)', p ? [{camada: 'Todo el club', emails: p}] : null, 'guardarPartidoRol');
 }
 
+// Carrusel que reemplaza el "Todavía no hay avisos" (pedido de Mariano, 2/12): mientras no hay
+// avisos para mostrar, rota solo cada 1.5s entre quién cumple años hoy y el #1 del club en cada
+// ejercicio (puesto, récord y fecha) -- "topsClub" se pide recién acá, no en cada carga de
+// Avisos, porque solo hace falta en este caso puntual.
+function detenerTickerAvisos_() {
+  if (state.tickerInterval) { clearInterval(state.tickerInterval); state.tickerInterval = null; }
+}
+
+function construirSlidesTicker_(d, tops) {
+  var slides = [];
+  (d.cumpleanos || []).filter(function (c) { return c.hoy; }).forEach(function (c) {
+    slides.push({tipo: 'cumple', nombre: c.nombre, foto: c.foto});
+  });
+  (tops || []).forEach(function (t) {
+    slides.push({tipo: 'record', ejercicio: t.ejercicio, nombre: t.nombre, puesto: t.puesto, valor: t.valor, fecha: t.fecha, foto: t.foto, ambito: t.ambito, camada: t.camada});
+  });
+  return slides;
+}
+
+function renderSlideTicker_(box, slides, i) {
+  box.innerHTML = '';
+  var s = slides[i];
+  var av = avatarEl_(s.foto); av.className += ' tkAvatar';
+  var titulo = document.createElement('div'); titulo.className = 'tkTitulo';
+  titulo.textContent = s.tipo == 'cumple' ? '🎂 Cumple hoy' :
+    '🏆 1° ' + (s.ambito == 'camada' ? 'de ' + s.camada : 'del club') + ' — ' + etiqueta_(s.ejercicio);
+  var nombre = document.createElement('div'); nombre.className = 'tkNombre'; nombre.textContent = s.nombre;
+  box.appendChild(av); box.appendChild(titulo); box.appendChild(nombre);
+  if (s.tipo == 'record') {
+    var sub = document.createElement('div'); sub.className = 'tkSub';
+    sub.textContent = (s.puesto ? s.puesto + ' · ' : '') + formatearValor_(s.ejercicio, s.valor) + ' · ' + fmtFecha_(s.fecha);
+    box.appendChild(sub);
+  }
+  if (slides.length > 1) {
+    var dots = document.createElement('div'); dots.className = 'tkDots';
+    slides.forEach(function (_, j) { var dot = document.createElement('span'); if (j == i) dot.className = 'active'; dots.appendChild(dot); });
+    box.appendChild(dots);
+  }
+}
+
+function iniciarTickerAvisos_(d) {
+  var list = document.getElementById('avisosList');
+  var box = document.createElement('div'); box.id = 'avisosTicker';
+  list.appendChild(box);
+  backendGet_('topsClub').then(function (r) {
+    var slides = construirSlidesTicker_(d, r.tops);
+    if (!slides.length) { box.outerHTML = '<div class="exempty">Todavía no hay avisos.</div>'; return; }
+    var i = 0;
+    renderSlideTicker_(box, slides, i);
+    if (slides.length > 1) {
+      state.tickerInterval = setInterval(function () { i = (i + 1) % slides.length; renderSlideTicker_(box, slides, i); }, 1500);
+    }
+  }).catch(function (err) { if (ERRORES_CON_PANTALLA_PROPIA.indexOf(err) < 0) box.outerHTML = '<div class="exempty">Todavía no hay avisos.</div>'; });
+}
+
 function renderAvisos_() {
   var d = state.avisos; if (!d) return;
   state.camadasCargo = d.camadasCargo || null;
@@ -1088,7 +1143,8 @@ function renderAvisos_() {
 
   var vistos = d.vistosHasta ? new Date(d.vistosHasta).getTime() : 0;
   var list = document.getElementById('avisosList'); list.innerHTML = '';
-  if (!d.avisos || !d.avisos.length) { list.innerHTML = '<div class="exempty">Todavía no hay avisos.</div>'; }
+  detenerTickerAvisos_();
+  if (!d.avisos || !d.avisos.length) { iniciarTickerAvisos_(d); }
   (d.avisos || []).forEach(function (a) {
     var esNuevo = new Date(a.fecha).getTime() > vistos;
     var div = document.createElement('div'); div.className = 'avisocard' + (esNuevo ? ' unread' : '');
@@ -1507,6 +1563,7 @@ function borrarFotoPropia_() {
 // Navegación entre pantallas
 // ---------------------------------------------------------------------------
 function irAPantalla_(nombre) {
+  if (nombre != 'Avisos') detenerTickerAvisos_();
   document.querySelectorAll('.screen').forEach(function (s) { s.classList.remove('active'); });
   document.querySelectorAll('.tab').forEach(function (t) { t.classList.toggle('active', t.getAttribute('data-screen') == nombre); });
   document.getElementById('screen' + nombre).classList.add('active');
