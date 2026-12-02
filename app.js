@@ -354,36 +354,45 @@ var ARCHIVO_MAX_BYTES = 10 * 1024 * 1024;
 function subirArchivo_() {
   var msg = document.getElementById('arMsg');
   var titulo = document.getElementById('arTitulo').value.trim();
-  var tipo = document.getElementById('arTipo').value;
   var input = document.getElementById('arArchivo');
   var archivo = input.files && input.files[0];
+  var url = document.getElementById('arUrl').value.trim();
   if (!titulo) { msg.style.color = 'var(--red)'; msg.textContent = 'Poné un título.'; return; }
   if (!state.arCamadasElegidas.length) { msg.style.color = 'var(--red)'; msg.textContent = 'Elegí al menos una camada.'; return; }
-  if (!archivo) { msg.style.color = 'var(--red)'; msg.textContent = 'Elegí un archivo.'; return; }
-  if (archivo.size > ARCHIVO_MAX_BYTES) { msg.style.color = 'var(--red)'; msg.textContent = 'El archivo pesa más de 10MB.'; return; }
+  if (!archivo && !url) { msg.style.color = 'var(--red)'; msg.textContent = 'Elegí un archivo o pegá un link.'; return; }
+  if (archivo && url) { msg.style.color = 'var(--red)'; msg.textContent = 'Elegí una sola forma: archivo o link, no las dos.'; return; }
+  if (url && !/^https:\/\//.test(url)) { msg.style.color = 'var(--red)'; msg.textContent = 'El link tiene que empezar con https://'; return; }
+  if (archivo && archivo.size > ARCHIVO_MAX_BYTES) { msg.style.color = 'var(--red)'; msg.textContent = 'El archivo pesa más de 10MB.'; return; }
   if (!configLista_()) { msg.style.color = 'var(--accent)'; msg.textContent = 'Backend sin configurar: no se envió nada de verdad.'; return; }
   var btn = document.getElementById('arSubirBtn');
   if (btn.disabled) return;
   btn.disabled = true;
   msg.style.color = 'var(--text-dim)'; msg.textContent = 'Subiendo…';
+  function terminar_(j) {
+    btn.disabled = false;
+    if (j.error == 'No autorizado') { sesionVencida_(); return; }
+    if (j.error) { msg.style.color = 'var(--red)'; msg.textContent = 'Error: ' + j.error; return; }
+    msg.style.color = 'var(--green)'; msg.textContent = '¡Rutina subida!';
+    document.getElementById('arTitulo').value = ''; input.value = ''; document.getElementById('arUrl').value = '';
+    document.querySelectorAll('#arCamadasBox .chip.active').forEach(function (b) { b.classList.remove('active'); });
+    state.arCamadasElegidas = [];
+    cargarArchivos_();
+  }
+  function fallar_() { btn.disabled = false; msg.style.color = 'var(--red)'; msg.textContent = 'No se pudo conectar. Probá de nuevo.'; }
+  if (url) {
+    fetch(CONFIG.BACKEND_URL, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'},
+      body: JSON.stringify({token: state.token, action: 'subirArchivo', titulo: titulo, tipo: 'RUTINA',
+        camadas: state.arCamadasElegidas, url: url})})
+      .then(function (r) { return r.json(); }).then(terminar_).catch(fallar_);
+    return;
+  }
   var reader = new FileReader();
   reader.onload = function () {
     var base64 = String(reader.result).split(',')[1] || '';
     fetch(CONFIG.BACKEND_URL, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'},
-      body: JSON.stringify({token: state.token, action: 'subirArchivo', titulo: titulo, tipo: tipo,
+      body: JSON.stringify({token: state.token, action: 'subirArchivo', titulo: titulo, tipo: 'RUTINA',
         camadas: state.arCamadasElegidas, archivo: base64, nombreArchivo: archivo.name, mimeType: archivo.type})})
-      .then(function (r) { return r.json(); })
-      .then(function (j) {
-        btn.disabled = false;
-        if (j.error == 'No autorizado') { sesionVencida_(); return; }
-        if (j.error) { msg.style.color = 'var(--red)'; msg.textContent = 'Error: ' + j.error; return; }
-        msg.style.color = 'var(--green)'; msg.textContent = '¡Archivo subido!';
-        document.getElementById('arTitulo').value = ''; input.value = '';
-        document.querySelectorAll('#arCamadasBox .chip.active').forEach(function (b) { b.classList.remove('active'); });
-        state.arCamadasElegidas = [];
-        cargarArchivos_();
-      })
-      .catch(function () { btn.disabled = false; msg.style.color = 'var(--red)'; msg.textContent = 'No se pudo conectar. Probá de nuevo.'; });
+      .then(function (r) { return r.json(); }).then(terminar_).catch(fallar_);
   };
   reader.onerror = function () { btn.disabled = false; msg.style.color = 'var(--red)'; msg.textContent = 'No se pudo leer el archivo.'; };
   reader.readAsDataURL(archivo);
@@ -1403,7 +1412,8 @@ function irAPantalla_(nombre) {
     if (state.misDatos && !state.ranking) cargarRanking_();
   }
   if (nombre == 'Carga') pintarCamposCarga_();
-  if (nombre == 'Avisos') { cargarAvisos_(); cargarArchivos_(); marcarAvisosVistos_(); document.getElementById('avBadge').classList.add('hidden'); }
+  if (nombre == 'Avisos') { cargarAvisos_(); marcarAvisosVistos_(); document.getElementById('avBadge').classList.add('hidden'); }
+  if (nombre == 'Rutinas') cargarArchivos_();
   if (nombre == 'Revisar') cargarRevisar_();
   if (nombre == 'Lesiones') pintarCamposLesion_();
 }

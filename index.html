@@ -137,6 +137,8 @@ nav.tabs button.active{color:var(--accent);border-top-color:var(--accent);backgr
 .rankrow.top1 .pos{color:var(--gold-bright);font-weight:800;}
 .rankrow .nm{flex:1;font-weight:600;}
 .rankrow.top1 .nm{color:var(--gold-bright);}
+.rankrow.top1 .avatar{width:30px;height:30px;border:2px solid var(--gold-bright);box-shadow:0 0 6px rgba(255,195,0,.5);}
+.rankrow.top1 .avatar-placeholder{font-size:15px;}
 .rankrow.me .nm{color:var(--accent);font-weight:800;}
 .rankrow .vv{font-family:var(--mono);font-weight:800;color:var(--gold-bright);font-size:12px;}
 .rankrow .rr{font-family:var(--mono);color:var(--text-dim);font-size:10px;width:52px;text-align:right;}
@@ -581,35 +583,35 @@ legend{font-family:var(--mono);font-size:10.5px;color:var(--gold-bright);font-we
 
     <div id="cumpleBox"></div>
 
-    <div class="exgroup-title">📎 Archivos</div>
+    <div class="exgroup-title">Avisos</div>
+    <div id="avisosList"></div>
+  </section>
+
+  <!-- -------- Rutinas (cada PF carga la de su camada) -------- -->
+  <section class="screen" id="screenRutinas">
+    <div class="exgroup-title">📋 Rutinas</div>
     <div id="archivosSubirBox" class="hidden">
       <div class="fitem">
         <label>Título</label>
         <input type="text" id="arTitulo" maxlength="150" placeholder="Ej. Rutina postemporada">
       </div>
       <div class="fitem">
-        <label>Tipo</label>
-        <select id="arTipo">
-          <option value="RUTINA">Rutina</option>
-          <option value="FOTO">Foto</option>
-          <option value="OTRO">Otro</option>
-        </select>
-      </div>
-      <div class="fitem">
-        <label>¿Quién lo ve?</label>
+        <label>¿Quién la ve?</label>
         <div id="arCamadasBox" class="chiprow" style="flex-wrap:wrap;"></div>
       </div>
       <div class="fitem">
-        <label>Archivo (PDF o foto, hasta 10MB)</label>
+        <label>Archivo propio (PDF o foto, hasta 10MB)</label>
         <input type="file" id="arArchivo" accept="application/pdf,image/*">
       </div>
-      <button id="arSubirBtn" class="btn-outline" style="margin-bottom:0;">Subir archivo</button>
+      <div class="exgroup-title" style="font-size:11px;margin:10px 0;">— o —</div>
+      <div class="fitem">
+        <label>Pegá un link (rutina interactiva)</label>
+        <input type="text" id="arUrl" placeholder="https://...">
+      </div>
+      <button id="arSubirBtn" class="btn-outline" style="margin-bottom:0;">Subir rutina</button>
       <div id="arMsg" style="text-align:center;font-family:var(--mono);font-size:12px;margin:8px 0 14px;"></div>
     </div>
     <div id="archivosList"></div>
-
-    <div class="exgroup-title">Avisos</div>
-    <div id="avisosList"></div>
   </section>
 
   <!-- -------- Lesiones (cuerpo médico / PFs) -------- -->
@@ -686,6 +688,7 @@ legend{font-family:var(--mono);font-size:10.5px;color:var(--gold-bright);font-we
     <button class="tab" data-screen="Ranking"><span class="ic">🏆</span>Ranking</button>
     <button class="tab" data-screen="Carga"><span class="ic">➕</span>Cargar</button>
     <button class="tab" data-screen="Avisos"><span class="ic">🔔</span>Avisos<span id="avBadge" class="hidden"></span></button>
+    <button class="tab" data-screen="Rutinas"><span class="ic">📋</span>Rutinas</button>
     <button class="tab" data-screen="Revisar" id="tabRevisar" style="display:none;"><span class="ic">🗂</span>Revisar</button>
     <button class="tab" data-screen="Lesiones" id="tabLesiones" style="display:none;"><span class="ic">🩹</span>Lesiones</button>
   </nav>
