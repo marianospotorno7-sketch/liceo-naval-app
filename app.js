@@ -1122,12 +1122,12 @@ function renderSlideTicker_(box, slides, i) {
 }
 
 function iniciarTickerAvisos_(d) {
-  var list = document.getElementById('avisosList');
+  var wrap = document.getElementById('avisosTickerWrap'); wrap.innerHTML = '';
   var box = document.createElement('div'); box.id = 'avisosTicker';
-  list.appendChild(box);
+  wrap.appendChild(box);
   backendGet_('topsClub').then(function (r) {
     var slides = construirSlidesTicker_(d, r.tops);
-    if (!slides.length) { box.outerHTML = '<div class="exempty">Todavía no hay avisos.</div>'; return; }
+    if (!slides.length) { wrap.innerHTML = ''; return; }
     var i = 0;
     function avanzar_() {
       renderSlideTicker_(box, slides, i);
@@ -1137,7 +1137,7 @@ function iniciarTickerAvisos_(d) {
       state.tickerInterval = setTimeout(function () { i = (i + 1) % slides.length; avanzar_(); }, dur);
     }
     avanzar_();
-  }).catch(function (err) { if (ERRORES_CON_PANTALLA_PROPIA.indexOf(err) < 0) box.outerHTML = '<div class="exempty">Todavía no hay avisos.</div>'; });
+  }).catch(function (err) { if (ERRORES_CON_PANTALLA_PROPIA.indexOf(err) < 0) wrap.innerHTML = ''; });
 }
 
 function renderAvisos_() {
@@ -1166,10 +1166,12 @@ function renderAvisos_() {
     cb.appendChild(div);
   });
 
+  detenerTickerAvisos_();
+  iniciarTickerAvisos_(d);
+
   var vistos = d.vistosHasta ? new Date(d.vistosHasta).getTime() : 0;
   var list = document.getElementById('avisosList'); list.innerHTML = '';
-  detenerTickerAvisos_();
-  if (!d.avisos || !d.avisos.length) { iniciarTickerAvisos_(d); }
+  if (!d.avisos || !d.avisos.length) { list.innerHTML = '<div class="exempty">Todavía no hay avisos.</div>'; }
   (d.avisos || []).forEach(function (a) {
     var esNuevo = new Date(a.fecha).getTime() > vistos;
     var div = document.createElement('div'); div.className = 'avisocard' + (esNuevo ? ' unread' : '');
