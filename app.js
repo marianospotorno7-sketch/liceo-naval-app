@@ -496,8 +496,9 @@ function abrirDetalleProgreso_(nombre, serie) {
   var chart = document.createElement('div'); chart.className = 'pdchart'; chart.innerHTML = sparklineSvg_(serie, 140);
   box.appendChild(chart);
   serie.slice().reverse().forEach(function (p) {
-    var row = document.createElement('div'); row.className = 'pdrow';
+    var row = document.createElement('div'); row.className = 'pdrow' + (p.testeo ? ' testeo' : '');
     var f = document.createElement('div'); f.textContent = fmtFecha_(p.fecha);
+    if (p.testeo) { var tg = document.createElement('span'); tg.className = 'tagTesteo'; tg.textContent = 'TESTEO'; f.appendChild(tg); }
     var v = document.createElement('div'); v.className = 'pdval'; v.textContent = formatearValor_(nombre, p.valor);
     row.appendChild(f); row.appendChild(v);
     box.appendChild(row);
@@ -514,6 +515,7 @@ function renderProgreso_(d) {
     var serie = ejd.evolucion;
     var card = document.createElement('div'); card.className = 'progresoCard'; card.setAttribute('data-ej', nombre);
     var nom = document.createElement('div'); nom.className = 'pnombre'; nom.textContent = etiqueta_(nombre);
+    if (serie[serie.length - 1].testeo) { var tg = document.createElement('span'); tg.className = 'tagTesteo'; tg.textContent = 'TESTEO'; nom.appendChild(tg); }
     var pa = partesValor_(nombre, ejd.actual);
     var val = document.createElement('div'); val.className = 'pvalor'; val.innerHTML = pa.num + (pa.unidad ? ' <small>' + pa.unidad + '</small>' : '');
     var spark = document.createElement('div'); spark.className = 'pspark'; spark.innerHTML = sparklineSvg_(serie, 28);
