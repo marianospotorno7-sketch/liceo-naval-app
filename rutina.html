@@ -97,10 +97,8 @@ const LNAME=Object.fromEntries(LIFTS);
 const BT={"PREVIO":"PREVIO AFUERA · ANTES DEL GIMNASIO","SUPERSERIE":"PRINCIPALES · SUPERSERIE","CONTRASTE":"CONTRASTE · SALTOS","ACTIVACION":"ACTIVACIÓN","POTENCIA 1":"POTENCIA 1","POTENCIA 2":"POTENCIA 2","PRINCIPAL 1":"PRINCIPAL 1","PRINCIPAL 2":"PRINCIPAL 2","ESTRUCTURA":"ESTRUCTURA · CIRCUITO"};
 const PREVIEW=(typeof FORCE_PREVIEW!=='undefined'&&FORCE_PREVIEW)||/enero/i.test(location.search+location.hash);
 // Las semanas S7-S12 (R.hidden) aparecen solas y S1-S6 se ocultan el domingo 27/12 a las 22:00, hora de Buenos Aires. No hace falta publicar nada ese dia.
-const LUNES_S7=Date.parse('2026-12-28T00:00:00-03:00');
 const CAMBIO=Date.parse('2026-12-27T22:00:00-03:00');
 const LIBERADA=Date.now()>=CAMBIO;
-const SEM_HOY=LIBERADA?String(Math.max(7,Math.min(12,7+Math.floor((Date.now()-LUNES_S7)/6048e5)))):null;
 const HID=LIBERADA?Object.keys(R.data).map(Number).filter(w=>w<7):(R.hidden||[]);const visWeeks=()=>Object.keys(R.data).filter(w=>PREVIEW||!HID.includes(+w));
 let wk=null,day=null,RM={};
 try{wk=localStorage.getItem('ln_wk');RM=JSON.parse(localStorage.getItem('ln_1rm')||'{}')||{};}catch(e){RM={};}
@@ -206,7 +204,6 @@ document.getElementById('days').addEventListener('click',e=>{const b=e.target.cl
 document.getElementById('openRm').onclick=()=>{drawPanel();document.getElementById('ov').classList.add('open')};
 document.getElementById('closeRm').onclick=()=>{document.getElementById('ov').classList.remove('open');drawRoutine()};
 document.getElementById('ov').addEventListener('click',e=>{if(e.target.id==='ov'){e.currentTarget.classList.remove('open');drawRoutine()}});
-if(SEM_HOY)wk=SEM_HOY; // abre en la semana que corresponde por calendario
 if(wk&&(!R.data[wk]||!visWeeks().includes(wk)))wk=null;
 document.getElementById('libreBtn').addEventListener('click',()=>{setLibre(!libre);scrollTo(0,0);});
 document.getElementById('libreDays').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;ldia=b.dataset.l;drawRoutine();document.getElementById('routine').scrollIntoView({behavior:'smooth',block:'start'});});
